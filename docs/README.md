@@ -1,147 +1,98 @@
-# Invoice Management API - Documentazione
+# Invoice Management API — Documentazione
 
 Questa è una REST API per la gestione di utenti, profili fiscali e fatture, con autenticazione JWT e documentazione OpenAPI.
 
-## Architettura (MVC snello)
+## Architettura MVC 
 - Model: definiti in Prisma (`prisma/schema.prisma`). Prisma genera un client tipizzato per il DB.
 - Service: incapsula la logica applicativa e i permessi (RBAC), orchestrando le chiamate a Prisma (`src/services/*`).
 - Controller: funzioni Express sottili che delegano ai services (`src/controllers/*`).
-- View: output JSON via `res.json(...)`.
+- View: l'output è JSON (non ci sono template HTML), via `res.json(...)`.
 
 ## Stack Tecnologico
-- Runtime/Server: Node.js, Express
-- ORM/DB: Prisma con PostgreSQL
-- Auth: JWT (`jsonwebtoken`) e bcrypt per password
-- Log: `pino` e `pino-http`
-- Test: Jest + Supertest (in-memory o DB reale)
-- Doc: `swagger-jsdoc` + `swagger-ui-express`
+- Runtime/Server: Node.js, Express.
+- ORM/DB: Prisma con PostgreSQL.
+- Auth: JSON Web Token (JWT) con `jsonwebtoken` e hashing password con `bcrypt`.
+- Log: `pino` e `pino-http` per log rapidi e strutturati.
+- Test: Jest + Supertest (con client Prisma in-memory durante i test).
+- Doc: `swagger-jsdoc` + `swagger-ui-express`.
 
 ## Struttura del Progetto
-- `src/server.ts`: app Express, mount rotte, Swagger UI e error handler
-- `src/index.ts`: bootstrap server (ascolta su `PORT`)
-- `src/prisma.ts`: export `prisma`; in test può usare un'implementazione in-memory
-- `src/middleware/auth.ts`: middleware JWT (`Authorization: Bearer <token>`)
-- `src/controllers/*.ts`: endpoint (CRUD, filtri, paginazione)
-- `src/services/*.ts`: logica applicativa (RBAC, orchestrazione Prisma)
-- `src/routes/*.ts`: definizione rotte + annotazioni OpenAPI
-- `docs/openapi.json`: definizione OpenAPI generata
-- `scripts/generate-openapi.ts`: script per rigenerare `docs/openapi.json`
+- `src/server.ts`: app Express, mount rotte, Swagger UI e error handler.
+- `src/index.ts`: bootstrap server (ascolta su `PORT`).
+- `src/prisma.ts`: esporta `prisma`; in test usa un'implementazione in-memory (no DB richiesto).
+- `src/middleware/auth.ts`: middleware JWT (richiede `Authorization: Bearer <token>`).
+- `src/controllers/*.ts`: implementazione endpoint (CRUD, filtri, paginazione).
+- `src/services/*.ts`: logica applicativa (RBAC, orchestrazione Prisma).
+- `src/routes/*.ts`: definizione rotte + annotazioni OpenAPI.
+- `src/logger.ts`: logger pino configurabile via `LOG_LEVEL`.
+- `prisma/schema.prisma`: modelli `User`, `TaxProfile`, `Invoice` e datasource Postgres.
+- `docs/openapi.json`: definizione OpenAPI generata.
+- `scripts/generate-openapi.ts`: script per rigenerare `docs/openapi.json`.
 
 ## Modello Dati (Prisma)
-- User: id, email (unique), name?, password (hash), role (ADMIN|USER), relazione con `TaxProfile[]`
-- TaxProfile: id, userId -> User, relazione con `Invoice[]`
-- Invoice: id, taxProfileId -> TaxProfile, amount (number), issuedAt (Date, default now())
+- `User`: id, email (univoca), name?, password (hash), relazione con `TaxProfile[]`.
+- `TaxProfile`: id, userId → `User`, relazione con `Invoice[]`.
+- `Invoice`: id, taxProfileId → `TaxProfile`, amount (numero), issuedAt (data, default `now()`).
 
-## Indice Rotte
-- POST /auth/login
-- POST /users
-- GET /users
-- GET /users/:id
-- PUT /users/:id
-- DELETE /users/:id
-- POST /tax-profiles
-- GET /tax-profiles
-- GET /tax-profiles/:id
-- PUT /tax-profiles/:id
-- DELETE /tax-profiles/:id
-- POST /invoices
-- GET /invoices
-- GET /invoices/:id
-- PUT /invoices/:id
-- DELETE /invoices/:id
-- GET /docs
-
-## API Endpoints (dettaglio)
+## API Endpoints (completo)
 
 Autenticazione
-- POST `/auth/login`: login con `email` e `password`
-  - Body: `{ email: string, password: string }`
-  - Risposte: 200 `{ token }`, 401 credenziali invalide
+- POST `/auth/login`: login con `email` e `password`.
 
 Users
-- POST `/users` (pubblica): crea utente
-  - Body: `{ email: string, password: string, name?: string }`
-  - Risposte: 201 `{ id, email, name, role }`, 400 errore
-- GET `/users` (auth): lista utenti con filtri e paginazione
-  - Query: `page?` (int, default 1), `limit?` (int, default 10), `email?` (exact), `name?` (contains)
-  - Permessi: ADMIN vede tutti; USER solo se stesso
-  - Risposte: 200 `[{ id, email, name }]`, 401
-- GET `/users/:id` (auth): dettaglio utente per `:id`
-  - Risposte: 200 `{ id, email, name }`, 401/403, 404
-- PUT `/users/:id` (auth): aggiorna utente (email/name/password)
-  - Body: `{ email?, name?, password? }` (password viene hashata)
-  - Permessi: ADMIN o il proprietario
-  - Risposte: 200 `{ id, email, name }`, 401/403, 404
+- POST `/users` (pubblica): crea utente. Body: `{ email, password, name? }`
+- GET `/users` (auth): lista utenti con filtri `page?`, `limit?`, `email?`, `name?` (contains)
+- GET `/users/:id` (auth): dettaglio utente
+- PUT `/users/:id` (auth): aggiorna utente `{ email?, name?, password? }`
 - DELETE `/users/:id` (auth): elimina utente
-  - Permessi: ADMIN o il proprietario
-  - Risposte: 204, 401/403, 404
 
 Tax Profiles
-- POST `/tax-profiles` (auth): crea profilo fiscale
-  - Body: `{ userId?: number }` (se USER, forzato al proprio `userId`)
-  - Risposte: 201 `{ id, userId }`, 400
-- GET `/tax-profiles` (auth): lista con filtri e paginazione
-  - Query: `page?`, `limit?`, `userId?`
-  - Permessi: ADMIN vede tutti; USER solo i propri
-  - Risposte: 200 `[{ id, userId }]`, 401
+- POST `/tax-profiles` (auth): crea profilo `{ userId? }` (forzato al proprio per `USER`)
+- GET `/tax-profiles` (auth): lista con `page?`, `limit?`, `userId?`
 - GET `/tax-profiles/:id` (auth): dettaglio profilo
-  - Risposte: 200 `{ id, userId }`, 401/403, 404
-- PUT `/tax-profiles/:id` (auth): aggiorna profilo
-  - Body: `{ userId?: number }` (ignorato per USER)
-  - Risposte: 200 `{ id, userId }`, 401/403, 404
+- PUT `/tax-profiles/:id` (auth): aggiorna profilo `{ userId? }` (ignorato per `USER`)
 - DELETE `/tax-profiles/:id` (auth): elimina profilo
-  - Risposte: 204, 401/403, 404
 
 Invoices
-- POST `/invoices` (auth): crea fattura
-  - Body: `{ taxProfileId: number, amount: number, issuedAt?: Date }`
-  - Permessi: ADMIN qualsiasi; USER solo per propri `taxProfile`
-  - Risposte: 201 `{ id, taxProfileId, amount, issuedAt }`, 400/403
-- GET `/invoices` (auth): lista con filtri e paginazione
-  - Query: `page?`, `limit?`, `taxProfileId?`, `minAmount?`, `maxAmount?`
-  - Permessi: ADMIN vede tutte; USER solo le proprie (via `taxProfile.userId`)
-  - Risposte: 200 `[{ id, taxProfileId, amount, issuedAt }]`, 401
+- POST `/invoices` (auth): crea fattura `{ taxProfileId, amount, issuedAt? }`
+- GET `/invoices` (auth): lista con `page?`, `limit?`, `taxProfileId?`, `minAmount?`, `maxAmount?`
 - GET `/invoices/:id` (auth): dettaglio fattura
-  - Risposte: 200 `{ ... }`, 401/403, 404
-- PUT `/invoices/:id` (auth): aggiorna fattura
-  - Body: `{ taxProfileId?, amount?, issuedAt? }`
-  - Risposte: 200 `{ ... }`, 401/403, 404
+- PUT `/invoices/:id` (auth): aggiorna fattura `{ taxProfileId?, amount?, issuedAt? }`
 - DELETE `/invoices/:id` (auth): elimina fattura
-  - Risposte: 204, 401/403, 404
-
-Documentazione interattiva
-- GET `/docs`: Swagger UI generata da annotazioni OpenAPI nelle rotte
+- Documentazione interattiva: `GET /docs`.
 
 ## Autenticazione
-- Login: `POST /auth/login` verifica credenziali (bcrypt) e firma JWT (`JWT_SECRET`)
-- Accesso: passare `Authorization: Bearer <token>` nelle rotte protette
+- Login: `POST /auth/login` verifica credenziali (bcrypt) e firma JWT (`JWT_SECRET`).
+- Accesso: passare `Authorization: Bearer <token>` nelle rotte protette.
 
 ## Ruoli e Permessi
-- Ruoli: `ADMIN`, `USER`
-- Creazione: se il campo `name` è "admin" (case-insensitive) l'utente nasce `ADMIN`, altrimenti `USER`
+- Ruoli: `ADMIN`, `USER`.
+- Primo utente creato: `ADMIN`. I successivi: `USER`.
 - Visibilità:
-  - ADMIN: accesso completo a tutte le rotte
-  - USER: può agire solo sulle proprie risorse (profilo utente, tax profiles associati, relative invoices)
+  - `ADMIN`: accesso completo a tutte le rotte.
+  - `USER`: può agire solo sulle proprie risorse (profilo utente, tax profiles associati, relative invoices).
 
 ## Log (Pino)
-- Log strutturati su ogni richiesta (`pino-http`), configurabili via `LOG_LEVEL`
+- Log strutturati e veloci su ogni richiesta (`pino-http`). Configurabili con `LOG_LEVEL`.
 
 ## Test
-- Jest + Supertest per unit/integration
-- Nei test si può usare DB reale impostando `USE_REAL_DB=true` e `DATABASE_URL`
+- Jest + Supertest per unit/integration.
+- Durante i test, `src/prisma.ts` usa un client in-memory per evitare dipendenze da Postgres (esecuzione più rapida e isolata). Per forzare l'uso del DB reale in test: `USE_REAL_DB=true`.
 
 ## OpenAPI
 - Genera JSON: `npm run generate:openapi` -> `docs/openapi.json`
-- UI: avvia il server e visita `/docs`
+- UI: avvia il server e visita `/docs`.
 
 ## Docker (opzionale)
-- `docker compose up -d db` per avviare Postgres
-- `npx prisma migrate deploy` per applicare le migrazioni
-- `docker compose up -d app` per avviare l'app
+- `docker-compose up --build` (servizi: app, db Postgres, nginx reverse proxy su `:80`).
 
-### Connessioni al DB
-- Da host: `postgresql://postgres:postgres@localhost:5435/invoice-management-api`
-- Da container (`app`): `postgresql://postgres:postgres@db:5432/invoice-management-api`
+### Migrazioni e avvio con Docker
+- Avvia solo il DB: `docker compose up -d db`
+- Applica migrazioni: `docker compose run --rm app npx prisma migrate deploy`
+- Avvia l'app: `docker compose up -d app`
+
+## Opzionale (test contro DB reale)
+- Copia `.env.test.example` in `.env.test`
 
 ## Seeding (opzionale)
 - Prerequisiti: DB avviato e migrazioni applicate (`npx prisma migrate deploy`)
@@ -153,7 +104,6 @@ Documentazione interattiva
   - `export DATABASE_URL=postgresql://postgres:postgres@localhost:5435/invoice-management-api && npm run seed`
 - Dentro il container app:
   - `docker compose run --rm app npm run seed`
-
 Variabili opzionali per il seed:
 - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`
 
@@ -163,3 +113,4 @@ Variabili opzionali per il seed:
 - `JWT_SECRET` (chiave firma JWT)
 - `LOG_LEVEL` (es. `info`, `debug`, `error`)
 - `USE_REAL_DB` (solo test; se `true` usa Postgres anche nei test)
+
