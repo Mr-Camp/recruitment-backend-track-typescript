@@ -1,0 +1,23 @@
+﻿feat: Invoice Management API end-to-end (auth, CRUD, tests, docs, Docker)
+
+- Architecture/TypeScript: lean MVC (controllers/services/routes), proper tsconfig, npm scripts (dev, build, start, test, seed, lint, format, generate:openapi), ESLint + Prettier
+- API (Express): CRUD for Users/TaxProfiles/Invoices; pagination & filters; JWT auth + RBAC (ADMIN/USER); global error handler; Pino logging; Swagger UI at /docs
+- Security: password hashing (bcrypt), JWT authentication
+- DB/ORM (Prisma): models & relations (User/TaxProfile/Invoice); migrations; Prisma client; in-memory fallback for tests
+- Testing (Jest + Supertest): unit + integration across the HTTP stack; covers CRUD, permissions (403), error paths (500), invalid JWT (401), filters/pagination; high coverage
+- Documentation: IT/EN READMEs (root + docs/) with full endpoints and seeding; OpenAPI regenerated from route annotations (docs/openapi.json)
+- Docker: multistage Dockerfile (build + runtime); docker-compose with app/db/nginx and persistent Postgres volume
+- Seeding: scripts/seed.ts for admin/user, tax profile, sample invoices (configurable via SEED_* vars)
+- Repo hygiene: include coverage artifacts as requested; removed local zip archives; adjusted .gitignore accordingly
+
+feat: API Gestione Fatture end‑to‑end (auth, CRUD, test, docs, Docker)
+
+- Architettura/TypeScript: MVC leggero (controller/service/route), tsconfig corretto, script npm (dev, build, start, test, seed, lint, format, generate:openapi), ESLint + Prettier
+- API (Express): CRUD Users/TaxProfiles/Invoices; paginazione/filtri; JWT + RBAC (ADMIN/USER); error handler globale; logging Pino; Swagger UI su /docs
+- Sicurezza: hashing password (bcrypt), autenticazione JWT
+- DB/ORM (Prisma): modelli e relazioni (User/TaxProfile/Invoice); migrazioni; client Prisma; fallback in‑memory per i test
+- Test (Jest + Supertest): unit + integrazione su tutto lo stack HTTP; coperti CRUD, permessi (403), percorsi d’errore (500), JWT invalido (401), filtri/paginazione; copertura alta
+- Documentazione: README IT/EN (root e docs/) con elenco completo rotte e seeding; OpenAPI rigenerata dalle annotazioni (docs/openapi.json)
+- Docker: Dockerfile multistage (build + runtime); docker-compose con app/db/nginx e volume Postgres persistente
+- Seed: scripts/seed.ts per admin/user, profilo fiscale e fatture di esempio (variabili SEED_* configurabili)
+- Manutenzione repo: inclusi gli artifact di coverage su richiesta; rimossi zip locali; aggiornato .gitignore
